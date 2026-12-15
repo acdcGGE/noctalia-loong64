@@ -2,7 +2,7 @@
 
 > 目标平台：Deepin 25（loong64 / LoongArch）
 > 工具链：**gcc-14.4.0**（源码编译安装到 `/opt/gcc-14.4.0`）
-> 产物：独立 deb `noctalia_0.0~noctalia.<hash>-1_loong64.deb`
+> 产物：独立 deb `noctalia_<上游 VERSION>_loong64.deb`（如 `noctalia_5.8.0_loong64.deb`）
 > 本仓库：https://github.com/acdcGGE/noctalia-loong64/tree/loong64/loong64
 > 配套文档：合成器的编译 / 打包 / 会话 / 输入法见
 > [scroll-loong64 工程文档](https://github.com/acdcGGE/scroll-loong64/blob/loong64/loong64/docs/scroll-build.md)
@@ -281,11 +281,11 @@ NOC_DEPS=$(sed -n 's/^shlibs:Depends=//p' "$DEB_OUT/noc-deps.txt" \
 **必须剔除** `libgcc-s1`、`libstdc++6` 两项：它们已由 `/usr/local/lib/noc` 私有打包，若留在 `Depends` 里，系统只有 gcc-12 的 libstdc++6，`dpkg -i` 会直接拒装。
 
 ```bash
-NOC_HASH=$(git -C "$BUILD_ROOT/noctalia" rev-parse --short=8 HEAD)
+NOC_VERSION=$(tr -d '[:space:]' < "$BUILD_ROOT/noctalia/VERSION")   # 如 5.8.0
 mkdir -p "$DEB_OUT/noctalia-root/DEBIAN"
 cat > "$DEB_OUT/noctalia-root/DEBIAN/control" <<EOF
 Package: noctalia
-Version: 0.0~noctalia.$NOC_HASH-1
+Version: $NOC_VERSION
 Section: x11
 Priority: optional
 Architecture: loong64
@@ -320,7 +320,7 @@ case "$1" in configure|abort-upgrade) ldconfig ;; esac   # postinst
 
 ```bash
 dpkg-deb --build --root-owner-group \
-  "$DEB_OUT/noctalia-root" "$DEB_OUT/noctalia_0.0~noctalia.${NOC_HASH}-1_loong64.deb"
+  "$DEB_OUT/noctalia-root" "$DEB_OUT/noctalia_${NOC_VERSION}_loong64.deb"
 
 # 依赖可满足
 dpkg --force-conflicts -i --dry-run "$DEB_OUT"/noctalia_*.deb
@@ -427,7 +427,7 @@ bash loong64/scripts/track-upstream.sh rebuild   # 重编 + 重打 noctalia deb
 bash loong64/scripts/track-upstream.sh sync      # update + rebuild
 ```
 
-版本号：`0.0~noctalia.<8位上游hash>-<本地修订>`。上游 hash 变化时修订号归 1；同一 hash 下改补丁/修 bug 用 `BUILD_REV=2` 递增。
+版本号：`noctalia_<上游 VERSION>[-本地修订]_loong64`。主版本直接取源码 `VERSION` 文件（如 `5.8.0`），架构由文件名 `_loong64` 标识；同一上游版本改补丁/修 bug 用 `BUILD_REV=2` 递增（追加 `-2` 作为 Debian revision）。
 
 `rebuild` 自动处理：
 

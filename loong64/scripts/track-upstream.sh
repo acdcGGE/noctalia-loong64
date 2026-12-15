@@ -85,7 +85,7 @@ cmd_check(){
   count=$(git -C "$NOCTALIA_DIR" rev-list --count "HEAD..$NOCTALIA_REMOTE/$NOCTALIA_BRANCH" 2>/dev/null || echo "?")
   echo "  noctalia: cur=$cur  upstream=$up  new_commits=$count"
   if [ "$count" != "?" ] && [ "$count" -gt 0 ] 2>/dev/null; then
-    warn "有 $count 个新提交（建议版本 0.0~noctalia.$up-$BUILD_REV）"
+    warn "有 $count 个新提交（建议按上游 VERSION + -loong64 打包）"
     git -C "$NOCTALIA_DIR" log --oneline -8 "HEAD..$NOCTALIA_REMOTE/$NOCTALIA_BRANCH" | sed 's/^/      /'
   elif [ "$count" = "?" ]; then
     warn "无法比较（检查 NOCTALIA_REMOTE / NOCTALIA_BRANCH）"
@@ -160,6 +160,14 @@ cmd_update(){
 cmd_rebuild(){
   check_prereqs
   local rev=$BUILD_REV
+  # Debian 版本直接用上游 VERSION 文件（当前 5.8.0）；架构由文件名的 _loong64 标识。
+  # BUILD_REV>1 时追加 -<rev> 作为同一上游版本下的本地修订（Debian revision）。
+  local pkgver debver
+  pkgver=$(tr -d '[:space:]' < "$NOCTALIA_DIR/VERSION")
+  [ -n "$pkgver" ] || { err "读取 $NOCTALIA_DIR/VERSION 失败"; return 1; }
+  debver="$pkgver"
+  [ "$rev" -gt 1 ] 2>/dev/null && debver="${debver}-${rev}"
+  info "上游版本=$pkgver  deb 版本=$debver"
 
   # ===== 编译 =====
   info "重编 noctalia（gcc-14.4.0）"
@@ -172,7 +180,8 @@ cmd_rebuild(){
     export LDFLAGS="-fuse-ld=lld -Wl,-rpath,/usr/local/lib/noc:/usr/local/lib"
     meson configure build-release \
       -Dcpp_link_args="-fuse-ld=lld -Wl,-rpath,/usr/local/lib/noc:/usr/local/lib" >/dev/null
-    meson compile -C build-release noctalia 2>&1 | tail -5
+    # 编译全部默认目标：v5.8.0 起 install 需要 noctalia-pam-helper（libexec/noctalia/）。
+    meson compile -C build-release 2>&1 | tail -5
   )
   local noc_hash
   noc_hash=$(git -C "$NOCTALIA_DIR" rev-parse --short=8 HEAD)
@@ -233,7 +242,9 @@ EOF
   local shlib_err="$DEB_OUT/noc-shlib-err.txt"
   if ! ( cd "$DEB_OUT"
          dpkg-shlibdeps --ignore-missing-info -O \
-           -e noctalia-root/usr/local/bin/noctalia > "$deps_file" 2> "$shlib_err" ); then
+           -e noctalia-root/usr/local/bin/noctalia \
+           -e noctalia-root/usr/local/libexec/noctalia/noctalia-pam-helper \
+           > "$deps_file" 2> "$shlib_err" ); then
     err "dpkg-shlibdeps 失败："
     cat "$shlib_err" >&2
     return 1
@@ -256,7 +267,7 @@ EOF
   mkdir -p "$root/DEBIAN"
   cat > "$root/DEBIAN/control" <<EOF
 Package: noctalia
-Version: 0.0~noctalia.$noc_hash-$rev
+Version: $debver
 Section: x11
 Priority: optional
 Architecture: loong64
@@ -285,7 +296,7 @@ EOF
   chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"
 
   # ===== 封包 =====
-  local noc_deb="$DEB_OUT/noctalia_0.0~noctalia.${noc_hash}-${rev}_loong64.deb"
+  local noc_deb="$DEB_OUT/noctalia_${debver}_loong64.deb"
   dpkg-deb --build --root-owner-group "$root" "$noc_deb"
   ok "打包完成: $noc_deb ($(du -h "$noc_deb" | cut -f1))"
 
@@ -302,11 +313,15 @@ EOF
     err "RUNPATH 含 /opt 硬编码路径"; return 1
   fi
   info "校验 3: ldd（强制私有路径，排除双装载假象）"
-  if LD_LIBRARY_PATH="$noc:$root/usr/local/lib" ldd "$bin" 2>&1 | grep -q 'not found'; then
-    LD_LIBRARY_PATH="$noc:$root/usr/local/lib" ldd "$bin" 2>&1 | grep 'not found' >&2
-    err "有未解析的动态库"; return 1
-  fi
-  ok "OK: 零 not found"
+  local ldd_fail=0
+  for b in "$bin" "$root/usr/local/libexec/noctalia/noctalia-pam-helper"; do
+    if LD_LIBRARY_PATH="$noc:$root/usr/local/lib" ldd "$b" 2>&1 | grep -q 'not found'; then
+      LD_LIBRARY_PATH="$noc:$root/usr/local/lib" ldd "$b" 2>&1 | grep 'not found' >&2
+      ldd_fail=1
+    fi
+  done
+  [ "$ldd_fail" -eq 0 ] || { err "有未解析的动态库"; return 1; }
+  ok "OK: 零 not found（noctalia + pam-helper）"
   info "校验 4: 源码补丁在位（scrollmsg 注销 + LoongArch CPU 型号）"
   grep -q 'm_msgCommand = "scrollmsg"' \
     "$NOCTALIA_DIR/src/compositors/sway/sway_runtime.cpp" \
@@ -332,15 +347,15 @@ usage(){
   update   将 noctalia 切到上游最新 commit
   rebuild  重编并重新打包 noctalia deb（自动重打 scrollmsg / LoongArch
            CPU 型号补丁、打包 noc/sdbus 运行时、剔除 gcc-14 依赖、
-           按上游 hash 升版本号）
+           按上游 VERSION 升版本号）
   sync     update + rebuild 一步到位
 
 只产出 noctalia deb。scroll 的编译/打包请用 scroll-loong64 仓库的
 track-scroll.sh：https://github.com/acdcGGE/scroll-loong64/tree/loong64/loong64
 
-版本号策略: 0.0~noctalia.<8位上游hash>-<本地修订>
-  - 上游 hash 变化 → 本地修订从 1 重新计数
-  - 同一 hash 多次本地修订（如修 bug）→ 递增 2/3/…
+版本号策略: <上游 VERSION>[-本地修订]
+  - 版本取自源码 VERSION 文件（如 5.8.0），架构由文件名 _loong64 标识
+  - BUILD_REV=1 时不带修订后缀；同一上游版本修 bug 用 BUILD_REV=2 递增
 
 环境变量: BUILD_ROOT NOCTALIA_DIR GCC_DIR STB_DIR PKGCFG SDBUS_LIB
           DEB_OUT NOCTALIA_REMOTE NOCTALIA_BRANCH BUILD_REV PATCH_DIR

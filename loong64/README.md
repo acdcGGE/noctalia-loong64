@@ -16,7 +16,7 @@
 | 控制中心显示「未知 CPU」 | 上游只读 x86 的 `model name`，LoongArch 是 `Model Name : Loongson-3A5000` → `patches/cpu-model-loongarch.patch` |
 | `libqalculate-dev` 与 `libcurl4-openssl-dev` 冲突 | 先移除后者，改装 `libcurl4-gnutls-dev` |
 
-产物是**一个独立 deb**：`noctalia_0.0~noctalia.<8位上游hash>-<本地修订>_loong64.deb`，自带 gcc-14 运行时 + sdbus-c++，约 24 MB。`scroll_*.deb` 由 scroll 仓库单独产出（纯系统库依赖，约 7.5 MB），noctalia 的 control 以 `Recommends: scroll` 声明关系。
+产物是**一个独立 deb**：`noctalia_<上游 VERSION>_loong64.deb`（如 `noctalia_5.8.0_loong64.deb`，同一上游版本多次本地修订追加 `-<rev>`），自带 gcc-14 运行时 + sdbus-c++，约 24 MB。`scroll_*.deb` 由 scroll 仓库单独产出（纯系统库依赖，约 7.5 MB），noctalia 的 control 以 `Recommends: scroll` 声明关系。
 
 ## 目录结构
 
