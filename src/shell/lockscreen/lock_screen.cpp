@@ -84,6 +84,8 @@ namespace {
       return LockscreenTransitionKind::Golden;
     case LockscreenTransition::Melt:
       return LockscreenTransitionKind::Melt;
+    case LockscreenTransition::Crt:
+      return LockscreenTransitionKind::Crt;
     }
     std::unreachable();
   }
@@ -495,6 +497,9 @@ void LockScreen::onPointerEvent(const PointerEvent& event) {
     }
   }
 
+  if (m_fingerprint && event.type == PointerEvent::Type::Button && event.pressed) {
+    m_fingerprint->retryOnActivity();
+  }
   wl_surface* target = event.surface != nullptr ? event.surface : m_pointerSurface;
   if (target == nullptr) {
     return;
@@ -527,6 +532,9 @@ void LockScreen::onKeyboardEvent(const KeyboardEvent& event) {
     return;
   }
 
+  if (m_fingerprint && !event.repeat) {
+    m_fingerprint->retryOnActivity();
+  }
   LockSurface* targetSurface = nullptr;
   if (m_pointerSurface != nullptr) {
     for (auto& instance : m_instances) {
@@ -602,7 +610,12 @@ bool LockScreen::tryActionShortcut(std::uint32_t sym, std::uint32_t modifiers) {
   return true;
 }
 
-void LockScreen::markOutputsWoke() { m_wokeAtMillis = bootTimeMillis(); }
+void LockScreen::markOutputsWoke() {
+  m_wokeAtMillis = bootTimeMillis();
+  if (m_fingerprint) {
+    m_fingerprint->retryOnActivity();
+  }
+}
 
 bool LockScreen::isActive() const noexcept { return m_lockPending || m_locked; }
 
@@ -642,8 +655,6 @@ void LockScreen::onSystemResumed() {
   cancelPendingAfterLocked();
   cancelOutputPowerOff();
 }
-
-bool LockScreen::isSessionLocked() const noexcept { return m_locked; }
 
 bool LockScreen::isReadyForSleep() const { return m_locked && !m_unlocking && allSurfacesReady(); }
 
@@ -1202,6 +1213,7 @@ void LockScreen::chooseTransition() {
     break;
   case LockscreenTransition::Fade:
   case LockscreenTransition::Zoom:
+  case LockscreenTransition::Crt:
     break;
   }
 }
@@ -1481,15 +1493,18 @@ void LockScreen::tryAuthenticate() {
   updatePromptOnSurfaces();
 
   const PamAuthenticator authenticator = m_authenticator;
-  // Authenticate against the "login" stack. If fingerprint is enabled, strip
+  // PAM runs in noctalia-pam-helper against the service set at build time
+  // (-Dpam_service, "login" by default). If fingerprint is enabled, strip
   // pam_fprintd from it: noctalia drives the reader itself over D-Bus and the
   // two can't share the sensor. See docs/fingerprint.md.
-  const std::string pamService = "login";
-  const std::string pamLanguage(i18n::Service::instance().language());
-  const std::string pamStartFailure = i18n::tr("auth.pam.start-failed");
-  std::thread([this, generation, password = std::move(password), authenticator, pamService, pamLanguage,
-               pamStartFailure] mutable {
-    const auto result = authenticator.authenticateCurrentUser(password, pamService, pamLanguage, pamStartFailure);
+  PamAuthenticator::Messages pamMessages{
+      .startFailed = i18n::tr("auth.pam.start-failed"),
+      .userUnavailable = i18n::tr("auth.pam.user-unavailable"),
+      .authenticationFailed = i18n::tr("auth.pam.authentication-failed"),
+  };
+  std::thread([this, generation, password = std::move(password), authenticator,
+               pamMessages = std::move(pamMessages)] mutable {
+    const auto result = authenticator.authenticateCurrentUser(password, pamMessages);
     clearSensitiveString(password);
     DeferredCall::callLater([this, generation, result] { handleAuthResult(generation, result); });
   }).detach();

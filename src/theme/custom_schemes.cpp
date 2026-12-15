@@ -679,10 +679,11 @@ namespace noctalia::theme {
       const Color surface_variant = adjustSurface(base_surface, std::min(0.80, surface_sat_cap), 0.16);
 
       const Color surface_container_lowest = adjustSurface(base_surface, 0.85, 0.06);
-      const Color surface_container_low = adjustSurface(base_surface, 0.85, 0.10);
-      const Color surface_container = adjustSurface(base_surface, 0.70, 0.20);
-      const Color surface_container_high = adjustSurface(base_surface, 0.75, 0.18);
-      const Color surface_container_highest = adjustSurface(base_surface, 0.70, 0.22);
+      // Containers step away from surface (0.12) in order, like Material 3's tonal ladder.
+      const Color surface_container_low = adjustSurface(base_surface, 0.85, 0.14);
+      const Color surface_container = adjustSurface(base_surface, 0.70, 0.16);
+      const Color surface_container_high = adjustSurface(base_surface, 0.75, 0.20);
+      const Color surface_container_highest = adjustSurface(base_surface, 0.70, 0.24);
 
       auto [text_h, _tsh, _tsl] = palette[0].toHsl();
       (void)_tsh;
@@ -712,7 +713,6 @@ namespace noctalia::theme {
       (void)_el;
       const Color on_error_container = ensureContrast(fromHsl(err_h, err_s, 0.90), error_container, 4.5, 1);
 
-      const Color shadow = surface;
       const Color scrim = Color(0, 0, 0);
 
       const double inv_h = std::get<0>(palette[0].toHsl());
@@ -785,7 +785,7 @@ namespace noctalia::theme {
       m["surface_container_highest"] = surface_container_highest.toArgb();
       m["outline"] = outline.toArgb();
       m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = shadow.toArgb();
+      m["shadow"] = scrim.toArgb();
       m["scrim"] = scrim.toArgb();
       m["inverse_surface"] = inverse_surface.toArgb();
       m["inverse_on_surface"] = inverse_on_surface.toArgb();
@@ -845,7 +845,8 @@ namespace noctalia::theme {
       const Color surface = adjustSurface(palette[0], 0.90, 0.90);
       const Color surface_variant = adjustSurface(palette[0], 0.80, 0.78);
       const Color surface_container_lowest = adjustSurface(palette[0], 0.85, 0.96);
-      const Color surface_container_low = adjustSurface(palette[0], 0.85, 0.92);
+      // Containers step darker than surface (0.90) in order; only lowest sits above it.
+      const Color surface_container_low = adjustSurface(palette[0], 0.85, 0.88);
       const Color surface_container = adjustSurface(palette[0], 0.80, 0.86);
       const Color surface_container_high = adjustSurface(palette[0], 0.75, 0.84);
       const Color surface_container_highest = adjustSurface(palette[0], 0.70, 0.80);
@@ -898,7 +899,6 @@ namespace noctalia::theme {
       const Color outline = ensureContrast(fromHsl(text_h, std::max(surface_s * 0.4, 0.25), 0.65), surface, 3.0);
       const Color outline_variant =
           ensureContrast(fromHsl(text_h, std::max(surface_s * 0.3, 0.20), 0.75), surface, 3.0);
-      const Color shadow = fromHsl(text_h, std::max(surface_s * 0.3, 0.15), 0.80);
       const Color scrim = Color(0, 0, 0);
 
       const Color inverse_surface = fromHsl(text_h, 0.08, 0.15);
@@ -951,7 +951,7 @@ namespace noctalia::theme {
       m["surface_container_highest"] = surface_container_highest.toArgb();
       m["outline"] = outline.toArgb();
       m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = shadow.toArgb();
+      m["shadow"] = scrim.toArgb();
       m["scrim"] = scrim.toArgb();
       m["inverse_surface"] = inverse_surface.toArgb();
       m["inverse_on_surface"] = inverse_on_surface.toArgb();
@@ -1012,10 +1012,11 @@ namespace noctalia::theme {
       const Color surface = adjustSurface(base_surface, 0.16, 0.12);
       const Color surface_variant = adjustSurface(base_surface, 0.18, 0.16);
       const Color surface_container_lowest = adjustSurface(base_surface, 0.12, 0.06);
-      const Color surface_container_low = adjustSurface(base_surface, 0.14, 0.10);
-      const Color surface_container = adjustSurface(base_surface, 0.16, 0.20);
-      const Color surface_container_high = adjustSurface(base_surface, 0.18, 0.18);
-      const Color surface_container_highest = adjustSurface(base_surface, 0.20, 0.22);
+      // Containers step away from surface (0.12) in order, like Material 3's tonal ladder.
+      const Color surface_container_low = adjustSurface(base_surface, 0.14, 0.14);
+      const Color surface_container = adjustSurface(base_surface, 0.16, 0.16);
+      const Color surface_container_high = adjustSurface(base_surface, 0.18, 0.20);
+      const Color surface_container_highest = adjustSurface(base_surface, 0.20, 0.24);
 
       const Color base_on_surface = fromHsl(primary_h, 0.04, 0.95);
       const Color on_surface = ensureContrast(base_on_surface, surface, 4.5);
@@ -1045,7 +1046,6 @@ namespace noctalia::theme {
       const Color on_error_container =
           ensureContrast(fromHsl(err_h, std::min(err_s, 0.25), 0.90), error_container, 4.5, 1);
 
-      const Color shadow = surface;
       const Color scrim = Color(0, 0, 0);
 
       const Color inverse_surface = fromHsl(primary_h, 0.05, 0.90);
@@ -1117,7 +1117,7 @@ namespace noctalia::theme {
       m["surface_container_highest"] = surface_container_highest.toArgb();
       m["outline"] = outline.toArgb();
       m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = shadow.toArgb();
+      m["shadow"] = scrim.toArgb();
       m["scrim"] = scrim.toArgb();
       m["inverse_surface"] = inverse_surface.toArgb();
       m["inverse_on_surface"] = inverse_on_surface.toArgb();
@@ -1178,7 +1178,8 @@ namespace noctalia::theme {
       const Color surface = adjustSurface(base_surface, 0.16, 0.90);
       const Color surface_variant = adjustSurface(base_surface, 0.18, 0.78);
       const Color surface_container_lowest = adjustSurface(base_surface, 0.12, 0.96);
-      const Color surface_container_low = adjustSurface(base_surface, 0.14, 0.92);
+      // Containers step darker than surface (0.90) in order; only lowest sits above it.
+      const Color surface_container_low = adjustSurface(base_surface, 0.14, 0.88);
       const Color surface_container = adjustSurface(base_surface, 0.16, 0.86);
       const Color surface_container_high = adjustSurface(base_surface, 0.18, 0.84);
       const Color surface_container_highest = adjustSurface(base_surface, 0.20, 0.80);
@@ -1229,7 +1230,6 @@ namespace noctalia::theme {
 
       const Color outline = ensureContrast(fromHsl(primary_h, 0.12, 0.65), surface, 3.0);
       const Color outline_variant = ensureContrast(fromHsl(primary_h, 0.10, 0.75), surface, 3.0);
-      const Color shadow = fromHsl(primary_h, 0.10, 0.80);
       const Color scrim = Color(0, 0, 0);
 
       const Color inverse_surface = fromHsl(primary_h, 0.05, 0.15);
@@ -1282,7 +1282,7 @@ namespace noctalia::theme {
       m["surface_container_highest"] = surface_container_highest.toArgb();
       m["outline"] = outline.toArgb();
       m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = shadow.toArgb();
+      m["shadow"] = scrim.toArgb();
       m["scrim"] = scrim.toArgb();
       m["inverse_surface"] = inverse_surface.toArgb();
       m["inverse_on_surface"] = inverse_on_surface.toArgb();
@@ -1326,10 +1326,11 @@ namespace noctalia::theme {
       const Color surface = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.12);
       const Color surface_variant = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.16);
       const Color surface_container_lowest = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.06);
-      const Color surface_container_low = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.10);
-      const Color surface_container = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.20);
-      const Color surface_container_high = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.18);
-      const Color surface_container_highest = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.22);
+      // Containers step away from surface (0.12) in order, like Material 3's tonal ladder.
+      const Color surface_container_low = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.14);
+      const Color surface_container = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.16);
+      const Color surface_container_high = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.20);
+      const Color surface_container_highest = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.24);
 
       const Color base_on_surface = fromHsl(primary_h, 0.03, 0.95);
       const Color on_surface = ensureContrast(base_on_surface, surface, 4.5);
@@ -1359,7 +1360,6 @@ namespace noctalia::theme {
       (void)_el;
       const Color on_error_container = ensureContrast(fromHsl(err_h, 0.05, 0.90), error_container, 4.5, 1);
 
-      const Color shadow = surface;
       const Color scrim = Color(0, 0, 0);
 
       const Color inverse_surface = fromHsl(primary_h, 0.05, 0.90);
@@ -1433,7 +1433,7 @@ namespace noctalia::theme {
       m["surface_container_highest"] = surface_container_highest.toArgb();
       m["outline"] = outline.toArgb();
       m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = shadow.toArgb();
+      m["shadow"] = scrim.toArgb();
       m["scrim"] = scrim.toArgb();
       m["inverse_surface"] = inverse_surface.toArgb();
       m["inverse_on_surface"] = inverse_on_surface.toArgb();
@@ -1476,7 +1476,8 @@ namespace noctalia::theme {
       const Color surface = adjustSurface(primary, MUTED_SAT_SURFACE, 0.90);
       const Color surface_variant = adjustSurface(primary, MUTED_SAT_SURFACE, 0.78);
       const Color surface_container_lowest = adjustSurface(primary, MUTED_SAT_SURFACE, 0.96);
-      const Color surface_container_low = adjustSurface(primary, MUTED_SAT_SURFACE, 0.92);
+      // Containers step darker than surface (0.90) in order; only lowest sits above it.
+      const Color surface_container_low = adjustSurface(primary, MUTED_SAT_SURFACE, 0.88);
       const Color surface_container = adjustSurface(primary, MUTED_SAT_SURFACE, 0.86);
       const Color surface_container_high = adjustSurface(primary, MUTED_SAT_SURFACE, 0.84);
       const Color surface_container_highest = adjustSurface(primary, MUTED_SAT_SURFACE, 0.80);
@@ -1530,7 +1531,6 @@ namespace noctalia::theme {
 
       const Color outline = ensureContrast(fromHsl(primary_h, 0.05, 0.65), surface, 3.0);
       const Color outline_variant = ensureContrast(fromHsl(primary_h, 0.05, 0.75), surface, 3.0);
-      const Color shadow = fromHsl(primary_h, 0.05, 0.80);
       const Color scrim = Color(0, 0, 0);
 
       const Color inverse_surface = fromHsl(primary_h, 0.05, 0.15);
@@ -1583,7 +1583,7 @@ namespace noctalia::theme {
       m["surface_container_highest"] = surface_container_highest.toArgb();
       m["outline"] = outline.toArgb();
       m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = shadow.toArgb();
+      m["shadow"] = scrim.toArgb();
       m["scrim"] = scrim.toArgb();
       m["inverse_surface"] = inverse_surface.toArgb();
       m["inverse_on_surface"] = inverse_on_surface.toArgb();

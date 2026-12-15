@@ -70,9 +70,10 @@ cairo_dep           = dependency('cairo')
 pango_dep           = dependency('pango', version: '>=1.50')
 pangocairo_dep      = dependency('pangocairo')
 xkbcommon_dep       = dependency('xkbcommon')
-glib_dep            = dependency('glib-2.0')
-gobject_dep         = dependency('gobject-2.0')
-gio_dep             = dependency('gio-2.0')
+# glib headers use C2y extensions that Clang flags under -Wpedantic; mark as system.
+glib_dep            = dependency('glib-2.0', include_type: 'system')
+gobject_dep         = dependency('gobject-2.0', include_type: 'system')
+gio_dep             = dependency('gio-2.0', include_type: 'system')
 libsecret_dep       = dependency('libsecret-1', version: '>=0.20')
 libsodium_dep       = dependency('libsodium', version: '>=1.0.18')
 polkit_agent_dep    = dependency('polkit-agent-1')
@@ -184,7 +185,8 @@ else
   _mcu_lib = static_library('material_color_utilities',
     _mcu_sources,
     include_directories: include_directories('third_party/material_color_utilities', is_system: true),
-    cpp_args: ['-Wno-pedantic', '-Wno-conversion', '-Wno-shadow', '-Wno-unused-parameter'],
+    cpp_args: ['-Wno-pedantic', '-Wno-conversion', '-Wno-shadow', '-Wno-unused-parameter']
+      + cpp.get_supported_arguments('-Wno-absolute-value'),
     override_options: ['warning_level=0'],
   )
   mcu_dep = declare_dependency(
@@ -297,17 +299,26 @@ wayland_scanner    = find_program('wayland-scanner')
 wayland_protos_dir = wayland_protos_dep.get_variable('pkgdatadir')
 
 # ── Compile arguments ─────────────────────────────────────────────────────────
+pam_service = get_option('pam_service')
+if pam_service == '' or pam_service.contains('/') or pam_service.contains('"') or pam_service.contains('\\')
+  error('pam_service must be a plain PAM service name, got "@0@"'.format(pam_service))
+endif
+
 _noctalia_compile_definitions = [
   '-DNOCTALIA_INSTALL_PREFIX="' + get_option('prefix') + '"',
   '-DNOCTALIA_INSTALL_DATADIR="' + get_option('datadir') + '"',
+  '-DNOCTALIA_PAM_HELPER="' + (get_option('prefix') / get_option('libexecdir') / 'noctalia' / 'noctalia-pam-helper') + '"',
   '-DNOCTALIA_VERSION="' + meson.project_version() + '"',
 ] + jemalloc_cpp_args
 
 # PipeWire's pkg-config adds -fno-strict-aliasing and -fno-strict-overflow to
 # every target that uses it. lib/ does not depend on PipeWire, so both trees set
 # them here and compile under the same rules.
+# GCC's -Wconversion omits sign conversions in C++ while Clang's includes them;
+# -Wsign-conversion makes both compilers report the same set.
 _noctalia_cpp_args = [
-  '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wpedantic', '-Wconversion', '-Wshadow',
+  '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wpedantic', '-Wconversion', '-Wsign-conversion',
+  '-Wshadow',
   '-fno-strict-aliasing', '-fno-strict-overflow',
 ] + _noctalia_compile_definitions
 
@@ -364,12 +375,16 @@ foreach _p : [
     'protocols/hyprland-focus-grab-v1.xml'],
   ['hyprland-toplevel-mapping-v1',
     'protocols/hyprland-toplevel-mapping-v1.xml'],
+  ['umbriel-toplevel-icon-v1',
+    'protocols/umbriel-toplevel-icon-v1.xml'],
   ['wlr-gamma-control-unstable-v1',
     'protocols/wlr-gamma-control-unstable-v1.xml'],
   ['wlr-screencopy-unstable-v1',
     'protocols/wlr-screencopy-unstable-v1.xml'],
   ['wlr-output-management-unstable-v1',
     'protocols/wlr-output-management-unstable-v1.xml'],
+  ['wlr-output-power-management-unstable-v1',
+    'protocols/wlr-output-power-management-unstable-v1.xml'],
 ]
   _name = _p[0]
   _xml  = _p[1]
@@ -423,6 +438,7 @@ _noctalia_sources = files(
   'src/app/shell_library.cpp',
   'src/app/main_loop.cpp',
   'src/app/single_instance_lock.cpp',
+  'src/app/xdg_paths.cpp',
   'src/auth/fingerprint_authenticator.cpp',
   'src/auth/pam_authenticator.cpp',
   'src/calendar/caldav_client.cpp',
@@ -452,6 +468,15 @@ _noctalia_sources = files(
   'src/config/config_validate.cpp',
   'src/config/widget_config.cpp',
   'src/config/schema/config_schema.cpp',
+  'src/config/schema/config_schema_bar.cpp',
+  'src/config/schema/config_schema_control_center.cpp',
+  'src/config/schema/config_schema_desktop.cpp',
+  'src/config/schema/config_schema_dock.cpp',
+  'src/config/schema/config_schema_notifications.cpp',
+  'src/config/schema/config_schema_plugins.cpp',
+  'src/config/schema/config_schema_shell.cpp',
+  'src/config/schema/config_schema_system.cpp',
+  'src/config/schema/config_schema_theme.cpp',
   'src/config/schema/config_sections.cpp',
   'src/config/state_store.cpp',
   'src/config/cli.cpp',
@@ -522,6 +547,7 @@ _noctalia_sources = files(
   'src/notification/notification_filter.cpp',
   'src/notification/notification_display_name.cpp',
   'src/notification/notification_history_store.cpp',
+  'src/notification/notification_image.cpp',
   'src/pipewire/pipewire_service.cpp',
   'src/pipewire/pipewire_error.cpp',
   'src/pipewire/audio_glyphs.cpp',
@@ -615,6 +641,7 @@ _noctalia_sources = files(
   'src/shell/switcher/window_switcher_style.cpp',
   'src/shell/switcher/window_switcher_carousel_style.cpp',
   'src/shell/switcher/window_switcher_compact_style.cpp',
+  'src/shell/switcher/window_switcher_grid_style.cpp',
   'src/shell/switcher/window_switcher_icons_style.cpp',
   'src/shell/switcher/window_switcher_tile.cpp',
   'src/shell/profile/avatar_path.cpp',
@@ -686,13 +713,30 @@ _noctalia_sources = files(
   'src/shell/settings/plugin_store_content.cpp',
   'src/shell/settings/plugin_store_tile.cpp',
   'src/shell/settings/template_store_content.cpp',
-  'src/shell/settings/template_store_tile.cpp',
+  'src/shell/settings/template_tile.cpp',
   'src/shell/settings/settings_control_factory.cpp',
   'src/shell/settings/settings_content_idle_behavior.cpp',
   'src/shell/settings/settings_content_notification_filter.cpp',
   'src/shell/settings/settings_content_session_action.cpp',
   'src/shell/settings/settings_bar_management.cpp',
   'src/shell/settings/settings_registry.cpp',
+  'src/shell/settings/settings_registry_appearance.cpp',
+  'src/shell/settings/settings_registry_bar.cpp',
+  'src/shell/settings/settings_registry_bar_monitor.cpp',
+  'src/shell/settings/settings_registry_common.cpp',
+  'src/shell/settings/settings_registry_compositor.cpp',
+  'src/shell/settings/settings_registry_desktop.cpp',
+  'src/shell/settings/settings_registry_dock.cpp',
+  'src/shell/settings/settings_registry_keybinds.cpp',
+  'src/shell/settings/settings_registry_launcher.cpp',
+  'src/shell/settings/settings_registry_location.cpp',
+  'src/shell/settings/settings_registry_notifications.cpp',
+  'src/shell/settings/settings_registry_panels.cpp',
+  'src/shell/settings/settings_registry_power.cpp',
+  'src/shell/settings/settings_registry_security.cpp',
+  'src/shell/settings/settings_registry_services.cpp',
+  'src/shell/settings/settings_registry_shell.cpp',
+  'src/shell/settings/settings_registry_system.cpp',
   'src/shell/settings/settings_sidebar.cpp',
   'src/shell/settings/font_family_catalog.cpp',
   'src/shell/settings/font_weight_catalog.cpp',
@@ -765,6 +809,8 @@ _noctalia_sources = files(
   'src/shell/bar/widgets/clipboard_widget_definition.cpp',
   'src/shell/bar/widgets/clock_widget.cpp',
   'src/shell/bar/widgets/clock_widget_definition.cpp',
+  'src/shell/bar/widgets/color_picker_widget.cpp',
+  'src/shell/bar/widgets/color_picker_widget_definition.cpp',
   'src/shell/bar/widgets/debug_indicator_widget.cpp',
   'src/shell/bar/widgets/idle_inhibitor_widget.cpp',
   'src/shell/bar/widgets/caffeine_widget_definition.cpp',
@@ -819,7 +865,6 @@ _noctalia_sources = files(
   'src/system/dependency_service.cpp',
   'src/system/v4l2_camera.cpp',
   'src/system/directory_scanner.cpp',
-  'src/system/file_watcher.cpp',
   'src/system/process.cpp',
   'src/system/desktop_entry.cpp',
   'src/system/freedesktop_key_file.cpp',
@@ -847,7 +892,9 @@ _noctalia_sources = files(
   'src/capture/screenshot_image.cpp',
   'src/capture/screenshot_backdrop.cpp',
   'src/capture/screenshot_service.cpp',
+  'src/capture/screenshot_region_gesture.cpp',
   'src/capture/screenshot_region_overlay.cpp',
+  'src/capture/color_picker_overlay.cpp',
   'src/capture/screenshot_region_badge.cpp',
   'src/capture/annotation_document.cpp',
   'src/capture/annotation_raster.cpp',
@@ -868,11 +915,14 @@ _noctalia_sources = files(
   'src/scripting/ui/ui_tree_reconciler.cpp',
   'src/shell/palette_swatch_preview.cpp',
   'src/shell/wayland/clipboard_service.cpp',
+  'src/shell/wayland/clipboard_thumbnailer.cpp',
   'src/shell/wayland/virtual_keyboard_service.cpp',
   'src/compositors/compositor_platform.cpp',
   'src/compositors/workspace_alert_service.cpp',
   'src/compositors/compositor_detect.cpp',
+  'src/compositors/compositor_event_subscriptions.cpp',
   'src/compositors/compositor_runtime.cpp',
+  'src/compositors/unix_socket.cpp',
   'src/compositors/dwl/dwl_workspace_backend.cpp',
   'src/compositors/ext_workspace/ext_workspace_output_backend.cpp',
   'src/compositors/ext_workspace/ext_workspace_backend.cpp',
@@ -899,6 +949,7 @@ _noctalia_sources = files(
   'src/compositors/umbriel/umbriel_keyboard_backend.cpp',
   'src/compositors/umbriel/umbriel_output_backend.cpp',
   'src/compositors/sway/sway_runtime.cpp',
+  'src/compositors/sway/sway_event_handler.cpp',
   'src/compositors/sway/sway_keyboard_backend.cpp',
   'src/compositors/sway/sway_output_backend.cpp',
   'src/compositors/sway/sway_workspace_backend.cpp',
@@ -914,6 +965,7 @@ _noctalia_sources = files(
   'src/shell/wayland/compositor_globals.cpp',
   'src/shell/wayland/foreign_toplevels.cpp',
   'src/shell/wayland/output_management_globals.cpp',
+  'src/shell/wayland/output_power_globals.cpp',
   'src/shell/wayland/background_effect_globals.cpp',
   'src/shell/wayland/layer_shell.cpp',
   'src/shell/wayland/layer_surface.cpp',
@@ -976,7 +1028,6 @@ _generated_headers = noctalia_ui_protocol_headers + _protocol_headers
 if git_program.found()
   _generated_headers += _git_revision_h
 endif
-alias_target('generated-headers', _generated_headers)
 
 # ── Include directories ────────────────────────────────────────────────────────
 _noctalia_inc = [
@@ -1076,6 +1127,21 @@ install_subdir('lib/assets',
   install_dir: get_option('datadir') / 'noctalia',
 )
 
+# PAM runs in its own small executable so distributions can grant it the
+# privileges their PAM stack needs (e.g. setgid for a password-check helper)
+# without extending them to the shell. Keep its dependencies to libpam.
+executable('noctalia-pam-helper',
+  sources: files('src/auth/pam_helper_main.cpp'),
+  dependencies: [pam_dep],
+  include_directories: include_directories('src'),
+  cpp_args: [
+    '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wpedantic', '-Wconversion', '-Wshadow',
+    '-DNOCTALIA_PAM_SERVICE="' + pam_service + '"',
+  ],
+  install: true,
+  install_dir: get_option('libexecdir') / 'noctalia',
+)
+
 install_subdir('assets',
   install_dir: get_option('datadir') / 'noctalia',
   exclude_files: ['dev.noctalia.Noctalia.desktop', 'dev.noctalia.Noctalia.Annotator.desktop', 'noctalia.service.in'],
@@ -1133,9 +1199,12 @@ if build_tests
     command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
   )
 
+  _generated_headers += [_wlr_screencopy_test_server_h, _idle_test_server_h, _text_input_test_server_h]
+
   # Tests of lib/ code link only the UI library (and its codec pack).
   _ui_test_names = [
     'cairo_text_renderer',
+    'selectable_label',
     'context_menu_control',
     'stepper_input',
     'grid_item_cursor',
@@ -1152,7 +1221,6 @@ if build_tests
     'input_readline_shortcuts',
     'log',
     'string_utils',
-    'shared_texture_cache',
     'virtual_grid_view_gesture',
     'virtual_grid_view_contract',
     'wayland_output_scale',
@@ -1180,6 +1248,7 @@ if build_tests
     'bluetooth_uuid_names',
     'button_layout',
     'caldav_client',
+    'calendar_cache',
     'calendar_cache_permissions',
     'calendar_credential_store',
     'calendar_discovery_state',
@@ -1198,6 +1267,8 @@ if build_tests
     'config_override_mutation',
     'config_path_resolution',
     'config_schema_roundtrip',
+    'config_set_ipc',
+    'config_system_layer',
     'config_wallpaper_precedence',
     'config_widget',
     'context_menu_popup',
@@ -1228,10 +1299,12 @@ if build_tests
     'greeter_appearance_sync',
     'gtk_extensions',
     'hook_manager',
+    'http_client',
     'hyprland_workspace_backend',
     'i18n_supported_languages',
     'ical_parser',
     'icon_resolver',
+    'icon_resolver_cache',
     'image_orientation',
     'ipc_service',
     'iwd_diagnostics',
@@ -1247,6 +1320,7 @@ if build_tests
     'network_display',
     'network_manager_security',
     'network_secret_keyring',
+    'night_light_temperature_override',
     'niri_workspace_backend',
     'notification_dnd',
     'notification_filter',
@@ -1259,10 +1333,13 @@ if build_tests
     'notification_internal_history',
     'path_browse',
     'pipewire_error',
+    'pipewire_route_cache',
     'umbriel_audio_provider',
     'privacy_capture_classification',
+    'plugin_app_icon_path',
     'plugin_bindings',
     'plugin_catalog',
+    'plugin_file_cache',
     'plugin_file_privacy',
     'plugin_git_export',
     'plugin_gpu_monitoring',
@@ -1279,12 +1356,15 @@ if build_tests
     'screenshot_region_badge',
     'screenshot_ipc_request',
     'screenshot_backdrop',
+    'screenshot_region_gesture',
     'scrollbar_geometry',
     'secret_store',
     'security_primitives',
     'settings_search',
+    'smart_auto_hide',
     'state_store',
     'surface_blur_region',
+    'sway_ipc',
     'sway_workspace_backend',
     'system_monitor_service',
     'taskbar_widget',
@@ -1292,6 +1372,7 @@ if build_tests
     'template_apply_shutdown',
     'template_hook_async',
     'template_hook_runner',
+    'template_output',
     'theme_shell_mode',
     'time_format',
     'toplevel_thumbnail_capture',
@@ -1313,6 +1394,7 @@ if build_tests
     'window_minimize_state',
     'window_switcher_membership',
     'window_switcher_shortcut_state',
+    'window_switcher_tile_icon',
     'workspace_alert_service',
     'workspaces_widget',
   ]
@@ -1333,7 +1415,7 @@ if build_tests
         override_options: ['b_ndebug=false'],
       )
       test_args = []
-      if test_name in ['desktop_entry_localization', 'config_wallpaper_precedence']
+      if test_name in ['desktop_entry_localization', 'config_system_layer', 'config_wallpaper_precedence']
         test_args = [meson.project_source_root() / 'assets']
       elif test_name == 'i18n_supported_languages'
         test_args = [meson.project_source_root() / 'assets' / 'translations']
@@ -1409,6 +1491,35 @@ if build_tests
     override_options: ['b_ndebug=false'],
   )
   dbus_run_session = find_program('dbus-run-session', required: false)
+  polkit_agent_test_exe = executable('polkit_agent_test',
+    sources: files('tests/polkit_agent_test.cpp'),
+    objects: noctalia_core_lib.extract_objects(
+      'src/dbus/polkit/polkit_agent.cpp',
+      'src/dbus/polkit/polkit_session_support.cpp',
+      'src/dbus/system_bus.cpp',
+    ),
+    include_directories: _noctalia_inc,
+    dependencies: [_ui_test_dep, sdbus_cpp_dep, polkit_agent_dep, polkit_gobject_dep],
+    link_args: [
+      '-Wl,--wrap=polkit_agent_listener_register',
+      '-Wl,--wrap=polkit_agent_listener_unregister',
+      '-Wl,--wrap=polkit_agent_session_initiate',
+      '-Wl,--wrap=polkit_agent_session_response',
+      '-Wl,--wrap=polkit_agent_session_cancel',
+    ],
+    override_options: ['b_ndebug=false'],
+  )
+  if dbus_run_session.found()
+    test('polkit_agent', dbus_run_session,
+      args: [
+        '--', 'sh', '-c',
+        'export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"; exec "$@"',
+        'sh', polkit_agent_test_exe.full_path(),
+        meson.project_source_root() / 'assets', meson.project_source_root() / 'lib/assets',
+      ],
+      depends: polkit_agent_test_exe,
+    )
+  endif
   if dbus_run_session.found()
     url_open_test_exe = executable('url_open_test',
       sources: files('tests/url_open_test.cpp'),
@@ -1536,3 +1647,5 @@ if build_tests
     workdir: meson.current_source_dir(),
   )
 endif # build_tests
+
+alias_target('generated-headers', _generated_headers)
